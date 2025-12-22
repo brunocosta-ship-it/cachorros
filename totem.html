@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎄 Totem de Natal 🎅</title>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: radial-gradient(circle, #b30000, #4d0000); 
+            color: white; text-align: center; margin: 0; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh;
+            overflow: hidden;
+        }
+        /* Efeito de Neve */
+        body::before {
+            content: "❄ ❄ ❄ ❄ ❄ ❄ ❄ ❄ ❄";
+            position: absolute; top: -20px; left: 0; right: 0;
+            font-size: 24px; animation: snow 10s linear infinite; opacity: 0.5;
+        }
+        @keyframes snow { from { transform: translateY(0); } to { transform: translateY(100vh); } }
+
+        .camera-container { position: relative; border: 8px solid #ffd700; border-radius: 20px; overflow: hidden; box-shadow: 0 0 30px rgba(255, 215, 0, 0.5); }
+        video { width: 100%; max-width: 600px; transform: scaleX(-1); display: block; }
+        
+        /* Timer na tela */
+        #timerDisplay {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 120px; font-weight: bold; color: #ffd700; text-shadow: 0 0 20px #000;
+            display: none; z-index: 10;
+        }
+
+        .controles { margin-top: 20px; z-index: 5; }
+        button { 
+            background: #2e7d32; color: white; border: 3px solid #ffd700; padding: 20px 50px; 
+            font-size: 24px; border-radius: 50px; cursor: pointer; font-weight: bold;
+            transition: 0.3s; box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        button:hover { background: #1b5e20; transform: scale(1.05); }
+        button:disabled { background: #555; border-color: #888; cursor: not-allowed; }
+
+        #status { margin-top: 15px; color: #ffd700; font-size: 20px; font-weight: bold; }
+        .contador-fotos { font-size: 18px; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <h1 style="text-shadow: 2px 2px 4px rgba(0,0,0,0.5);">🎁 MÁQUINA DE FOTOS NATALINA 🎄</h1>
+    
+    <div class="camera-container">
+        <div id="timerDisplay">3</div>
+        <video id="webcam" autoplay playsinline></video>
+    </div>
+    
+    <div class="controles">
+        <div class="contador-fotos">Fotos: <span id="num">0</span> / 3</div>
+        <button id="btnCapturar">TIRAR FOTO 📸</button>
+        <div id="status">Prepare o sorriso!</div>
+    </div>
+
+    <canvas id="canvas" style="display:none;"></canvas>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCZmJ7hn4XVMESOjNDpSM_chmTaWObejgQ",
+            authDomain: "fotografia-450c2.firebaseapp.com",
+            projectId: "fotografia-450c2",
+            storageBucket: "fotografia-450c2.firebasestorage.app",
+            messagingSenderId: "444232297302",
+            appId: "1:444232297302:web:930420c8caa4bdc16344f7"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const video = document.getElementById('webcam');
+        const btn = document.getElementById('btnCapturar');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const status = document.getElementById('status');
+        let fotosBatidas = 0;
+
+        navigator.mediaDevices.getUserMedia({ video: true }).then(s => video.srcObject = s);
+
+        btn.onclick = () => {
+            if (fotosBatidas < 3) {
+                btn.disabled = true;
+                iniciarTimer(3);
+            }
+        };
+
+        function iniciarTimer(segundos) {
+            timerDisplay.style.display = "block";
+            let tempo = segundos;
+            timerDisplay.innerText = tempo;
+
+            const intervalo = setInterval(() => {
+                tempo--;
+                if (tempo > 0) {
+                    timerDisplay.innerText = tempo;
+                } else {
+                    clearInterval(intervalo);
+                    timerDisplay.style.display = "none";
+                    capturarFoto();
+                }
+            }, 1000);
+        }
+
+        async function capturarFoto() {
+            const canvas = document.getElementById('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            
+            // Aqui você pode adicionar uma lógica para sobrepor a moldura se tiver a imagem dela
+            const fotoBase64 = canvas.toDataURL('image/jpeg', 0.8);
+            
+            status.innerText = "🎅 Papai Noel está levando sua foto...";
+            
+            try {
+                await addDoc(collection(db, "fotos_evento"), {
+                    url: fotoBase64,
+                    criadoEm: serverTimestamp()
+                });
+                
+                fotosBatidas++;
+                document.getElementById('num').innerText = fotosBatidas;
+                status.innerText = "✅ Foto enviada!";
+                
+                if (fotosBatidas < 3) btn.disabled = false;
+                else status.innerText = "🎄 Feliz Natal! Galeria cheia.";
+            } catch (e) {
+                status.innerText = "❌ Erro ao enviar!";
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
